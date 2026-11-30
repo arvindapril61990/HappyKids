@@ -24,7 +24,7 @@ jobs:
 
       - name: Generate Android project
         working-directory: HappyKids_GitHub_APK_Package/happykids_ready
-        run: flutter create --platforms=android .
+        run: flutter create --project-name happykids --platforms=android .
 
       - name: Install dependencies
         working-directory: HappyKids_GitHub_APK_Package/happykids_ready
