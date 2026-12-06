@@ -1,0 +1,56 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function userRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+    function isAdmin() { return signedIn() && userRole() == 'admin'; }
+    function isSeller() { return signedIn() && userRole() == 'seller'; }
+
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.role in ['customer', 'seller'];
+      allow update: if isAdmin()
+        || (signedIn() && request.auth.uid == uid
+          && request.resource.data.role == resource.data.role);
+      allow delete: if isAdmin();
+    }
+
+    match /products/{productId} {
+      allow read: if signedIn() && (
+        resource.data.status == 'approved'
+        || resource.data.sellerId == request.auth.uid
+        || isAdmin()
+      );
+      allow create: if isAdmin()
+        || (isSeller()
+          && request.resource.data.sellerId == request.auth.uid
+          && request.resource.data.status == 'pending');
+      allow update: if isAdmin()
+        || (isSeller()
+          && resource.data.sellerId == request.auth.uid
+          && request.resource.data.sellerId == request.auth.uid
+          && request.resource.data.status == resource.data.status);
+      allow delete: if isAdmin()
+        || (isSeller() && resource.data.sellerId == request.auth.uid);
+    }
+
+    match /orders/{orderId} {
+      allow create: if signedIn()
+        && request.resource.data.customerId == request.auth.uid
+        && request.resource.data.status == 'placed'
+        && request.resource.data.paymentStatus == 'pending';
+      allow read: if isAdmin()
+        || (signedIn() && resource.data.customerId == request.auth.uid)
+        || (isSeller() && request.auth.uid in resource.data.sellerIds);
+      allow update: if isAdmin()
+        || (isSeller()
+          && request.auth.uid in resource.data.sellerIds
+          && request.resource.data.customerId == resource.data.customerId
+          && request.resource.data.sellerIds == resource.data.sellerIds);
+      allow delete: if isAdmin();
+    }
+  }
+}
