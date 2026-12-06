@@ -1,9 +1,12 @@
+
 name: Build HappyKids Android APK
 
 on:
   workflow_dispatch:
   push:
-    branches: [main, master]
+    branches:
+      - main
+      - master
 
 permissions:
   contents: read
@@ -11,28 +14,41 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
+      # 1. Download source code
       - name: Check out repository
         uses: actions/checkout@v4
 
+      # 2. Install Flutter
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
           channel: stable
           cache: true
 
+      # 3. Generate Android project files
       - name: Generate Android project files
-        run: flutter create --project-name happykids --platforms=android .
+        working-directory: HappyKids_GitHub_APK_Package/happykids_ready
+        run: |
+          flutter create --project-name happykids --platforms=android --org com.happykids .
+          git -C "$GITHUB_WORKSPACE" restore --worktree -- "HappyKids_GitHub_APK_Package/happykids_ready/lib/main.dart" "HappyKids_GitHub_APK_Package/happykids_ready/pubspec.yaml"
 
+      # 4. Install dependencies
       - name: Get dependencies
+        working-directory: HappyKids_GitHub_APK_Package/happykids_ready
         run: flutter pub get
 
+      # 5. Build release APK
       - name: Build release APK
+        working-directory: HappyKids_GitHub_APK_Package/happykids_ready
         run: flutter build apk --release
 
+      # 6. Upload APK
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: happykids-android-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          path: HappyKids_GitHub_APK_Package/happykids_ready/build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
+          retention-days: 7
