@@ -1,54 +1,72 @@
-
 name: Build HappyKids Android APK
 
 on:
-  workflow_dispatch:
   push:
     branches:
       - main
-      - master
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
   build:
+    name: Build HappyKids Marketplace
     runs-on: ubuntu-latest
 
     steps:
-      # 1. Download source code
-      - name: Check out repository
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      # 2. Install Flutter
-      - name: Set up Flutter
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
           channel: stable
           cache: true
 
-      # 3. Generate Android project files
-      - name: Generate Android project files
+      - name: Verify project files
         working-directory: HappyKids_GitHub_APK_Package/happykids_ready
         run: |
-          flutter create --project-name happykids --platforms=android --org com.happykids .
-          git -C "$GITHUB_WORKSPACE" restore --worktree -- "HappyKids_GitHub_APK_Package/happykids_ready/lib/main.dart" "HappyKids_GitHub_APK_Package/happykids_ready/pubspec.yaml"
+          test -f pubspec.yaml
+          test -f lib/main.dart
+          test -f lib/sample_catalog.dart
+          test -f lib/firebase_options.dart
+          echo "HappyKids Firebase source files found."
 
-      # 4. Install dependencies
-      - name: Get dependencies
+      - name: Verify Firebase marketplace source
+        working-directory: HappyKids_GitHub_APK_Package/happykids_ready
+        run: |
+          grep -q "Firebase.initializeApp" lib/main.dart
+          grep -q "AuthGate" lib/main.dart
+          grep -q "AdminHome" lib/main.dart
+          echo "Firebase marketplace source verified."
+
+      - name: Generate Android project if missing
+        working-directory: HappyKids_GitHub_APK_Package/happykids_ready
+        run: |
+          if [ ! -d android ]; then
+            flutter create --project-name happykids --platforms=android .
+          else
+            echo "Android project already exists."
+          fi
+
+      - name: Install dependencies
         working-directory: HappyKids_GitHub_APK_Package/happykids_ready
         run: flutter pub get
 
-      # 5. Build release APK
       - name: Build release APK
         working-directory: HappyKids_GitHub_APK_Package/happykids_ready
         run: flutter build apk --release
 
-      # 6. Upload APK
-      - name: Upload APK
+      - name: Upload HappyKids APK
         uses: actions/upload-artifact@v4
         with:
-          name: happykids-android-apk
+          name: HappyKids-Android-APK
           path: HappyKids_GitHub_APK_Package/happykids_ready/build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
-          retention-days: 7
